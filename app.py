@@ -96,7 +96,6 @@ def aggregate_daily(data: pd.DataFrame) -> pd.DataFrame:
         .agg(
             tickets=("tickets", "sum"),
             resolved=("resolved", "sum"),
-            open_backlog=("open_backlog", "max"),
         )
         .sort_values("date")
     )
@@ -118,7 +117,7 @@ def aggregate_daily(data: pd.DataFrame) -> pd.DataFrame:
     )
 
     daily = daily.merge(weighted, on="date")
-    daily["running_open"] = daily["open_backlog"]
+    daily["running_open"] = (daily["tickets"] - daily["resolved"]).cumsum().clip(lower=0)
     daily["running_resolved"] = daily["resolved"].cumsum()
     return daily
 
@@ -142,7 +141,7 @@ def style_chart(fig):
 
 def render_chart(fig) -> None:
     st.markdown('<div class="chart-card">', unsafe_allow_html=True)
-    st.plotly_chart(style_chart(fig), use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(style_chart(fig), width="stretch", config={"displayModeBar": False})
     st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -283,7 +282,7 @@ area_data = daily.melt(
     id_vars="date",
     value_vars=["running_open", "running_resolved"],
     var_name="status",
-    value_name="tickets",
+    value_name="ticket_count",
 )
 area_data["status"] = area_data["status"].map(
     {
@@ -294,10 +293,10 @@ area_data["status"] = area_data["status"].map(
 area_fig = px.area(
     area_data,
     x="date",
-    y="tickets",
+    y="ticket_count",
     color="status",
     title="Open vs Resolved Tickets - Running Total",
-    labels={"date": "Date", "tickets": "Tickets", "status": "Status"},
+    labels={"date": "Date", "ticket_count": "Tickets", "status": "Status"},
     color_discrete_map={"Open Backlog": "#ff6b8a", "Resolved Tickets": "#25d0ab"},
 )
 area_fig.update_traces(mode="lines", line=dict(width=2))
